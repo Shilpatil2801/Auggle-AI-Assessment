@@ -1,0 +1,50 @@
+﻿# Core ML and Deep Learning
+torch==2.0.1
+torchvision==0.15.2
+numpy==1.23.5
+scipy==1.10.1
+
+# Computer Vision and Image Processing
+opencv-python==4.8.0.76
+Pillow==10.0.0
+
+# Web Automation for Data Collection
+playwright==1.38.0
+
+# Foundation Models
+transformers==4.33.0
+Grounding-DINO-GitHub>=1.0.0
+
+# Optional: Segment Anything Model
+# segment-anything==1.0
+
+# LLM and Embedding Models
+openai==0.28.0
+anthropic==0.3.0
+sentence-transformers==2.2.2
+
+# Vector Database
+faiss-cpu==1.7.4
+
+# Experiment Tracking
+wandb==0.15.8
+
+# Configuration and Utils
+pyyaml==6.0.1
+python-dotenv==1.0.0
+
+# Testing
+pytest==7.4.2
+pytest-cov==4.1.0
+pytest-xdist==3.5.0
+
+# Code Quality
+black==23.9.1
+flake8==6.1.0
+mypy==1.5.1
+pylint==2.17.5
+
+# Utilities
+tqdm==4.66.1
+requests==2.31.0
+click==8.1.7

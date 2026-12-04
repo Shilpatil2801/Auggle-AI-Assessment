@@ -1,0 +1,118 @@
+# Configuration File for Industrial Robotic Arm Object Detection Pipeline
+# This file contains all hyperparameters and settings for the system
+
+# Data Collection Settings
+data_collection:
+  min_images: 150
+  search_queries:
+    - "industrial robotic arm"
+    - "manufacturing robot arm"
+    - "robot arm assembly line"
+  output_dir: "data/raw"
+  headless_browser: true
+  timeout_seconds: 30
+
+# Grounding DINO Annotation Settings
+annotation:
+  model_name: "IDEA-Research/grounding-dino-base"
+  confidence_threshold: 0.35
+  text_prompt: "industrial robotic arm"
+  device: "cuda"  # or "cpu"
+
+# Dataset Settings
+dataset:
+  coco_annotations_path: "data/annotations/instances.json"
+  image_root: "data/raw"
+  target_size: [640, 640]
+  splits:
+    train: 0.70
+    val: 0.15
+    test: 0.15
+  random_seed: 42
+
+# DataLoader Settings
+dataloader:
+  batch_size: 32
+  num_workers: 4
+  pin_memory: true
+  shuffle_train: true
+
+# Model Architecture Settings
+model:
+  num_anchors: 5
+  input_channels: 3
+  num_classes: 1  # Single class: industrial robotic arm
+  architecture: "CustomCNN"
+
+# Training Settings
+training:
+  num_epochs: 50
+  learning_rate: 0.001
+  optimizer: "Adam"
+  scheduler: "ReduceLROnPlateau"
+  scheduler_patience: 3
+  scheduler_factor: 0.5
+  
+  # Early stopping
+  early_stopping_patience: 10
+  
+  # Loss function weights
+  loss_weights:
+    lambda_bbox: 1.0
+    lambda_iou: 1.0
+    lambda_cls: 1.0
+  
+  # Checkpoint settings
+  checkpoint_dir: "models"
+  best_model_path: "models/best_model.pth"
+
+# Experiment Tracking with Weights & Biases
+wandb:
+  project: "robotic-arm-detection"
+  entity: null  # Set to your wandb username if desired
+  tags:
+    - "object-detection"
+    - "coco-dataset"
+  disabled: false  # Set to true to disable W&B tracking
+
+# LLM Auditor Settings
+llm_auditor:
+  llm_provider: "openai"  # "openai", "anthropic", "ollama"
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+  vector_db_type: "faiss"  # "faiss", "chroma"
+  temperature: 0.7
+  max_tokens: 500
+
+# Logging Settings
+logging:
+  log_dir: "logs"
+  metrics_file: "logs/training_metrics.json"
+  log_level: "INFO"
+  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Inference Settings
+inference:
+  confidence_threshold: 0.5
+  nms_threshold: 0.5
+  device: "cuda"  # or "cpu"
+  batch_size: 32
+  max_inference_time_ms: 500
+
+# Reproducibility
+reproducibility:
+  random_seed: 42
+  deterministic: true
+  cudnn_benchmark: false
+
+# Paths (relative to project root)
+paths:
+  data_dir: "data"
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  annotations_dir: "data/annotations"
+  splits_dir: "data/splits"
+  models_dir: "models"
+  logs_dir: "logs"
+  outputs_dir: "outputs"
+  source_dir: "src"
+  tests_dir: "tests"
