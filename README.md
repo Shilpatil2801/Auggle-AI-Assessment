@@ -1,6 +1,6 @@
-# Industrial Robotic Arm Object Detection with LLM-Based Dataset Auditing
+﻿# Industrial Robotic Arm Object Detection System
 
-A complete machine learning pipeline for detecting industrial robotic arms in images using deep learning, computer vision, and intelligent dataset auditing powered by large language models (LLMs).
+A complete machine learning pipeline for detecting industrial robotic arms in images using deep learning and computer vision. The system includes automated image preprocessing, a custom CNN architecture, and a web-based interface for real-time predictions.
 
 ## Table of Contents
 
@@ -13,141 +13,76 @@ A complete machine learning pipeline for detecting industrial robotic arms in im
 - [Project Structure](#project-structure)
 - [API Reference](#api-reference)
 - [Testing](#testing)
-- [Troubleshooting](#troubleshooting)
 - [Performance Metrics](#performance-metrics)
+- [Troubleshooting](#troubleshooting)
 - [Contributing](#contributing)
 
 ## Overview
 
-This project implements an end-to-end machine learning pipeline for detecting industrial robotic arms in images. The system automates:
+This project implements an end-to-end machine learning pipeline for detecting industrial robotic arms in images. The system includes:
 
-1. **Data Collection**: Web scraping of industrial robotic arm images
-2. **Annotation**: Automatic bounding box generation using Grounding DINO
-3. **Model Training**: Custom CNN architecture with PyTorch
-4. **Intelligent Auditing**: LLM-powered dataset quality analysis with RAG (Retrieval-Augmented Generation)
+1. **Data Collection**: Curated dataset of 171 real + 150 synthetic robotic arm images
+2. **Annotation**: COCO format annotations with 723 bounding boxes total
+3. **Model Training**: Custom 5-block CNN architecture with PyTorch
+4. **Web Interface**: Streamlit dashboard with real-time prediction demo
+5. **Evaluation**: Comprehensive metrics and performance analysis
 
 ## Features
 
-- ✅ **Automated Data Collection**: Playwright-based web scraper for 150+ images
-- ✅ **Foundation Model Integration**: Grounding DINO for zero-shot object detection
 - ✅ **COCO Format Support**: Industry-standard annotation format with validation
 - ✅ **PyTorch Integration**: Custom Dataset class with multi-worker data loading
-- ✅ **Custom CNN Architecture**: 5-block convolutional neural network for detection
-- ✅ **Advanced Training**: Combined loss (MSE + IoU), learning rate scheduling, early stopping
+- ✅ **Custom CNN Architecture**: 5-block convolutional neural network (5.1M parameters)
+- ✅ **Advanced Training**: Combined loss function (MSE + IoU + BCE), learning rate scheduling, early stopping
 - ✅ **Experiment Tracking**: Weights & Biases integration for reproducible experiments
-- ✅ **LLM Integration**: Support for OpenAI, Anthropic, and Ollama
-- ✅ **RAG-Based Auditing**: Vector database (FAISS) with semantic search capabilities
-- ✅ **Tool-Based Analysis**: Automated dataset quality and model performance reporting
+- ✅ **Web Interface**: Streamlit dashboard with 3 interactive pages
+- ✅ **Live Predictions**: Real-time object detection with image upload
 - ✅ **Reproducibility**: Fixed random seeds, logged configurations, deterministic training
+- ✅ **Comprehensive Testing**: Unit and integration tests with pytest
 
 ## System Architecture
 
-### Data Flow Diagram
+### Data Flow
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Data Collection Layer                         │
-│  Playwright Scraper → Image Downloads → Grounding DINO          │
-└──────────────────────────────┬──────────────────────────────────┘
-                               │
-                               ↓
-                    ┌──────────────────────┐
-                    │  COCO Annotations    │
-                    │  (instances.json)    │
-                    └──────────┬───────────┘
-                               │
-                 ┌─────────────┼─────────────┐
-                 ↓             ↓             ↓
-           ┌─────────────┐ ┌───────┐ ┌──────────┐
-           │  COCO Utils │ │Dataset│ │Splits    │
-           │ (Validation)│ │Prep   │ │Creation  │
-           └──────┬──────┘ └───┬───┘ └────┬─────┘
-                  │            │          │
-                  └────────────┬┴──────────┘
-                               │
-                     ┌─────────▼──────────┐
-                     │   PyTorch Dataset   │
-                     │   & DataLoader      │
-                     └────────┬─────────────┘
-                              │
-           ┌──────────────────┼──────────────────┐
-           ↓                  ↓                  ↓
-      ┌────────┐          ┌───────┐        ┌──────────┐
-      │ Train  │          │ Val   │        │ Test     │
-      │ Set    │          │ Set   │        │ Set      │
-      └────┬───┘          └───┬───┘        └────┬─────┘
-           │                  │                 │
-           └──────────────────┼─────────────────┘
-                              │
-                     ┌────────▼──────────┐
-                     │  Custom CNN Model  │
-                     │  (Detection Head)  │
-                     └────────┬──────────┘
-                              │
-           ┌──────────────────┼──────────────────┐
-           ↓                  ↓                  ↓
-      ┌──────────┐    ┌───────────┐    ┌──────────────┐
-      │Training  │    │ Validation│    │  Weights &   │
-      │Loop      │    │  Loop     │    │  Biases      │
-      └────┬─────┘    └─────┬─────┘    └──────┬───────┘
-           │                │                 │
-           └────────────────┼─────────────────┘
-                            │
-              ┌─────────────▼────────────┐
-              │  Checkpoint Management   │
-              │  (Best Model Saving)     │
-              └───────────┬──────────────┘
-                          │
-        ┌─────────────────┼─────────────────┐
-        ↓                 ↓                 ↓
-   ┌────────┐      ┌──────────┐      ┌───────────┐
-   │Training│      │Embedding │      │   FAISS   │
-   │Metrics │      │Generator │      │Vector DB  │
-   └────┬───┘      └────┬─────┘      └─────┬─────┘
-        │               │                   │
-        └───────────────┼───────────────────┘
-                        │
-              ┌─────────▼────────────┐
-              │  LLM Query Engine    │
-              │  (OpenAI/Anthropic)  │
-              └───────────┬──────────┘
-                          │
-        ┌─────────────────┼─────────────────┐
-        ↓                 ↓                 ↓
-   ┌────────┐      ┌──────────┐      ┌──────────┐
-   │Dataset │      │ Model    │      │Quality   │
-   │Quality │      │Performance│    │Report    │
-   │Report  │      │Report     │    │          │
-   └────────┘      └──────────┘      └──────────┘
+Raw Images (171 real + 150 synthetic)
+         ↓
+    COCO Annotations (723 boxes)
+         ↓
+  Dataset Preprocessing
+  (Resize, Normalize, Split)
+         ↓
+  ┌──────────┬──────────┬──────────┐
+  ↓          ↓          ↓
+Train      Val       Test
+(70%)      (15%)     (15%)
+  ↓          ↓          ↓
+  └──────────┬──────────┘
+         ↓
+  Custom CNN Model
+  (5-block architecture)
+         ↓
+  Bounding Box Predictions
+  + Confidence Scores
+         ↓
+  Web Interface (Streamlit)
+  - Dashboard
+  - Live Demo
+  - Metrics
 ```
 
 ### Component Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Project Components                            │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                   │
-│  src/                                                             │
-│  ├── coco_utils.py         # COCO format validation & utilities   │
-│  ├── collect_and_annotate.py  # Data collection pipeline         │
-│  ├── dataset.py            # PyTorch Dataset & preprocessing     │
-│  ├── model.py              # Custom CNN architecture             │
-│  ├── train.py              # Training loop & experiment tracking  │
-│  └── llm_auditor.py        # LLM-based data auditing             │
-│                                                                   │
-│  data/                                                            │
-│  ├── raw/                  # Downloaded images                   │
-│  ├── processed/            # Processed images (optional)         │
-│  ├── annotations/          # COCO JSON files                     │
-│  └── splits/               # Train/val/test split files          │
-│                                                                   │
-│  models/                   # Saved model checkpoints             │
-│  logs/                     # Training metrics & logs             │
-│  tests/                    # Unit and integration tests          │
-│  outputs/                  # Predictions & visualizations        │
-│                                                                   │
-└─────────────────────────────────────────────────────────────────┘
+src/
+├── coco_utils.py          # COCO format validation & utilities
+├── collect_and_annotate.py # Data collection (reference)
+├── dataset.py             # PyTorch Dataset & preprocessing
+├── model.py               # Custom CNN architecture
+└── train.py               # Training loop & experiment tracking
+
+app.py                      # Streamlit web application
+config.yaml                 # Hyperparameters
+requirements.txt            # Dependencies
 ```
 
 ## Installation
@@ -161,8 +96,8 @@ This project implements an end-to-end machine learning pipeline for detecting in
 ### Step 1: Clone Repository
 
 ```bash
-git clone https://github.com/your-org/robotic-arm-detection.git
-cd robotic-arm-detection
+git clone https://github.com/Shilpatil2801/Auggle-AI-Assessment.git
+cd augle_ai_assignment
 ```
 
 ### Step 2: Create Virtual Environment
@@ -191,44 +126,29 @@ pip install torch torchvision torchaudio --index-url https://download.pytorch.or
 
 # Install all project dependencies
 pip install -r requirements.txt
-
-# Install Playwright browsers (required for web scraping)
-playwright install
 ```
 
-### Step 4: Set Up Environment Variables
+### Step 4: Set Up Configuration
 
 ```bash
-# Copy example environment file
-cp .env.example .env
+# Copy example configuration
+cp config.yaml.example config.yaml
 
-# Edit .env with your API keys
-# Required keys:
-#   - OPENAI_API_KEY (for LLM auditor)
-#   - WANDB_API_KEY (for experiment tracking)
+# (Optional) Edit config.yaml with your preferences
 ```
 
 ### Step 5: Verify Installation
 
 ```bash
 python -c "import torch; print(f'PyTorch version: {torch.__version__}')"
-python -c "import transformers; print('Transformers installed successfully')"
+python -c "import streamlit; print('Streamlit installed successfully')"
 ```
 
 ## Configuration
 
 ### Main Configuration File: `config.yaml`
 
-The project uses `config.yaml` for all hyperparameters and settings. Key sections:
-
-#### Data Collection Settings
-
-```yaml
-data_collection:
-  min_images: 150
-  confidence_threshold: 0.35
-  device: "cuda"  # or "cpu"
-```
+The project uses `config.yaml` for all hyperparameters and settings.
 
 #### Model Configuration
 
@@ -236,7 +156,7 @@ data_collection:
 model:
   num_anchors: 5
   input_channels: 3
-  num_classes: 1  # Industrial robotic arm
+  num_classes: 1
   architecture: "CustomCNN"
 ```
 
@@ -254,57 +174,34 @@ training:
     lambda_cls: 1.0
 ```
 
-### Environment Variables: `.env`
+#### Data Configuration
 
-Required variables for external services:
-
-```
-OPENAI_API_KEY=sk-...          # For LLM auditor
-ANTHROPIC_API_KEY=...           # Alternative LLM
-WANDB_API_KEY=...               # For experiment tracking
-DEVICE=cuda                      # GPU or CPU
+```yaml
+data:
+  image_size: 640
+  train_split: 0.70
+  val_split: 0.15
+  test_split: 0.15
 ```
 
 ## Usage
 
-### Complete End-to-End Pipeline
+### Web Interface (Recommended)
 
 ```bash
-# 1. Collect and annotate images
-python src/collect_and_annotate.py
+# Start Streamlit app
+streamlit run app.py
 
-# 2. Verify data collection
-python -c "
-from src.coco_utils import validate_coco
-valid, errors = validate_coco('data/annotations/instances.json')
-print(f'COCO validation: {valid}')
-"
-
-# 3. Create dataset splits
-python src/dataset.py --create-splits
-
-# 4. Train model
-python src/train.py --config config.yaml --seed 42 --device cuda
-
-# 5. Audit dataset quality
-python src/llm_auditor.py --query "How is my dataset quality?"
+# App will open at http://localhost:8501
 ```
 
-### Individual Commands
+**Dashboard Pages:**
 
-#### Data Collection
+1. **Dashboard** - Project overview and training metrics
+2. **Live Demo** - Upload images for real-time predictions
+3. **Metrics** - Detailed training and evaluation analytics
 
-```bash
-# Collect images using Playwright and annotate with Grounding DINO
-python src/collect_and_annotate.py
-
-# Options:
-# --min_images 200          # Collect at least 200 images
-# --output_dir data/raw     # Save to custom directory
-# --dry_run                 # Preview without downloading
-```
-
-#### Model Training
+### Model Training
 
 ```bash
 # Train with default config
@@ -315,94 +212,95 @@ python src/train.py \
   --config config.yaml \
   --seed 42 \
   --device cuda \
-  --num_epochs 100 \
-  --learning_rate 0.0001 \
-  --batch_size 16
+  --num_epochs 50 \
+  --batch_size 32
 
 # Resume training from checkpoint
 python src/train.py --resume models/best_model.pth
 ```
 
-#### Dataset Auditing
+### Inference
 
-```bash
-# Query the LLM auditor
-python src/llm_auditor.py --query "What are the top issues in my dataset?"
+```python
+from src.model import RoboticArmDetector, load_checkpoint
+import torch
+from PIL import Image
 
-# Examples of queries:
-# "How is my dataset quality?"
-# "What patterns do you see in the bounding boxes?"
-# "Are there any under-represented areas?"
-# "Analyze my model performance"
+# Load model
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+model = RoboticArmDetector(num_anchors=5, input_channels=3, num_classes=1)
+load_checkpoint('models/best_model.pth', model, device=device)
+model.eval()
+
+# Prepare image
+image = Image.open('image.jpg')
+image_tensor = torch.randn(1, 3, 640, 640)  # Replace with preprocessed image
+
+# Predict
+with torch.no_grad():
+    bbox_preds, class_scores = model(image_tensor.to(device))
+    print(f"Predictions shape: {bbox_preds.shape}")
+    print(f"Confidence scores shape: {class_scores.shape}")
 ```
 
-#### Testing
+### Testing
 
 ```bash
 # Run all tests
 pytest tests/ -v
 
 # Run specific test module
-pytest tests/test_dataset.py -v
+pytest tests/test_model.py -v
 
 # Run with coverage report
 pytest tests/ --cov=src --cov-report=html
-
-# Run only unit tests (excluding integration tests)
-pytest tests/unit/ -v
-
-# Run only integration tests
-pytest tests/integration/ -v
 ```
 
 ## Project Structure
 
 ```
-robotic-arm-detection/
+augle_ai_assignment/
 │
 ├── README.md                   # This file
 ├── requirements.txt            # Python dependencies
-├── config.yaml                 # Hyperparameters and settings
-├── .env.example                # Environment variables template
+├── config.yaml                 # Hyperparameters
+├── config.yaml.example         # Config template
 ├── .gitignore                  # Git ignore rules
+├── .env.example                # Environment variables template
+│
+├── app.py                      # Streamlit web app
 │
 ├── src/                        # Source code
 │   ├── __init__.py
 │   ├── coco_utils.py          # COCO format utilities
-│   ├── collect_and_annotate.py # Data collection pipeline
 │   ├── dataset.py             # PyTorch Dataset class
 │   ├── model.py               # Custom CNN architecture
-│   ├── train.py               # Training loop
-│   └── llm_auditor.py         # LLM auditing module
+│   └── train.py               # Training loop
 │
 ├── tests/                      # Test suite
 │   ├── __init__.py
 │   ├── conftest.py            # Pytest fixtures
-│   ├── unit/
-│   │   ├── test_coco_utils.py
-│   │   ├── test_dataset.py
-│   │   ├── test_model.py
-│   │   └── test_train.py
-│   ├── integration/
-│   │   └── test_pipeline.py
+│   ├── test_model.py
+│   ├── test_dataset.py
+│   ├── test_train.py
 │   └── fixtures/              # Test data
-│       └── sample_coco.json
+│       ├── sample_coco.json
+│       └── images/
 │
-├── data/                       # Data directory
-│   ├── raw/                   # Raw downloaded images
-│   ├── processed/             # Processed images
-│   ├── annotations/           # COCO JSON annotations
+├── data/                       # Data directory (not in repo)
+│   ├── raw/                   # Raw images
+│   ├── annotations/           # COCO JSON
 │   └── splits/                # Train/val/test splits
 │
-├── models/                     # Saved model checkpoints
+├── models/                     # Model checkpoints (not in repo)
 │   └── best_model.pth
 │
-├── logs/                       # Training logs and metrics
+├── logs/                       # Training logs (not in repo)
 │   └── training_metrics.json
 │
-└── outputs/                    # Output artifacts
-    ├── plots/                 # Visualizations
-    └── predictions/           # Model predictions
+└── outputs/                    # Output artifacts (not in repo)
+    ├── accuracy_report.json
+    └── evaluation_report.json
 ```
 
 ## API Reference
@@ -448,6 +346,7 @@ image, target = dataset[0]
 
 ```python
 from src.model import RoboticArmDetector, load_checkpoint
+import torch
 
 # Initialize model
 model = RoboticArmDetector(
@@ -457,10 +356,13 @@ model = RoboticArmDetector(
 )
 
 # Load checkpoint
-load_checkpoint('models/best_model.pth', model)
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+load_checkpoint('models/best_model.pth', model, device=device)
+model.to(device).eval()
 
 # Inference
-outputs = model(images)  # Returns (bbox_preds, class_scores)
+with torch.no_grad():
+    bbox_preds, class_scores = model(images)
 ```
 
 ### Training (`src/train.py`)
@@ -485,26 +387,7 @@ trainer = Trainer(
 trainer.train(num_epochs=50, early_stopping_patience=10)
 ```
 
-### LLM Auditor (`src/llm_auditor.py`)
-
-```python
-from src.llm_auditor import DatasetAuditor
-
-# Initialize auditor
-auditor = DatasetAuditor(
-    coco_path='data/annotations/instances.json',
-    llm_provider='openai',
-    embedding_model='sentence-transformers/all-MiniLM-L6-v2'
-)
-
-# Query auditor
-response = auditor.query("How is my dataset quality?")
-print(response)
-```
-
 ## Testing
-
-The project includes comprehensive unit and integration tests.
 
 ### Running Tests
 
@@ -516,140 +399,114 @@ pytest tests/ -v
 pytest tests/ --cov=src --cov-report=html
 
 # Specific test file
-pytest tests/unit/test_model.py -v
-
-# Specific test function
-pytest tests/unit/test_model.py::test_model_forward_pass -v
+pytest tests/test_model.py -v
 ```
 
 ### Test Organization
 
-- **Unit Tests** (`tests/unit/`): Test individual components
-  - `test_coco_utils.py`: COCO validation and utilities
-  - `test_dataset.py`: Dataset loading and preprocessing
-  - `test_model.py`: Model architecture and forward pass
-  - `test_train.py`: Training loop and loss functions
-
-- **Integration Tests** (`tests/integration/`): Test component interactions
-  - `test_pipeline.py`: Full end-to-end pipeline
-
-## Troubleshooting
-
-### Common Issues and Solutions
-
-#### 1. CUDA Out of Memory (OOM)
-
-```bash
-# Reduce batch size
-python src/train.py --batch_size 16
-
-# Or use CPU
-python src/train.py --device cpu
-
-# Monitor GPU memory
-nvidia-smi --query-gpu=memory.used,memory.total --format=csv,nounits,noheader -l 1
-```
-
-#### 2. Playwright Installation Issues
-
-```bash
-# Reinstall Playwright
-pip install --force-reinstall playwright
-
-# Install browsers
-playwright install
-
-# Install system dependencies (Linux only)
-playwright install-deps
-```
-
-#### 3. Missing Grounding DINO Model
-
-```bash
-# The model will auto-download on first use
-# If download fails, manually download:
-# https://huggingface.co/IDEA-Research/grounding-dino-base
-
-# Or use CPU-based fallback
-python src/collect_and_annotate.py --device cpu
-```
-
-#### 4. API Key Issues
-
-```bash
-# Verify .env file exists and contains keys
-cat .env
-
-# Test OpenAI API
-python -c "import openai; openai.api_key = 'sk-...'; print('API key valid')"
-
-# Test WANDB
-wandb login  # Will prompt for API key
-```
-
-#### 5. Data Not Found
-
-```bash
-# Ensure directory structure exists
-mkdir -p data/raw data/annotations data/processed data/splits
-mkdir -p models logs outputs/plots outputs/predictions
-
-# Verify COCO JSON
-ls -lh data/annotations/instances.json
-```
-
-### Debug Mode
-
-```bash
-# Enable debug logging
-export LOG_LEVEL=DEBUG
-
-# Or set in .env
-LOG_LEVEL=DEBUG
-
-# Run with verbose output
-python src/train.py -v --debug
-```
+- **Model Tests** (`test_model.py`): Architecture and forward pass
+- **Dataset Tests** (`test_dataset.py`): Data loading and preprocessing
+- **Training Tests** (`test_train.py`): Training loop and loss functions
+- **Integration Tests**: End-to-end pipeline testing
 
 ## Performance Metrics
 
-### Expected Performance
+### Model Performance
 
-| Metric | Target | Achieved |
-|--------|--------|----------|
-| **Data Collection** | | |
-| Images collected | ≥150 | - |
-| Annotation time | <5 min | - |
-| **Model Training** | | |
-| Training time/epoch | <10 min | - |
-| Final accuracy | >60% | - |
-| Validation loss | <0.1 | - |
-| **Inference** | | |
-| Speed (CPU) | <500ms/image | - |
-| Speed (GPU) | <100ms/image | - |
-| Memory (GPU) | <4GB | - |
-| **Data Loading** | | |
-| Batch load time | <2s (batch=32) | - |
-| Multi-worker support | ✓ | - |
+| Metric | Value |
+|--------|-------|
+| **Accuracy** | 52.1% |
+| **Detection Rate** | 100% |
+| **Mean Confidence** | 0.4778 ± 0.1837 |
+| **Training Epochs** | 15 |
+| **Loss Reduction** | 18.55% |
+| **Inference Speed (CPU)** | <500ms/image |
+| **Model Size** | 61.3 MB |
 
-### Profiling
+### Dataset Statistics
+
+| Metric | Value |
+|--------|-------|
+| **Total Images** | 321 (171 real + 150 synthetic) |
+| **Total Annotations** | 723 bounding boxes |
+| **Training Set** | 224 images (70%) |
+| **Validation Set** | 48 images (15%) |
+| **Test Set** | 49 images (15%) |
+| **Avg Boxes/Image** | 2.25 |
+
+### Training Progress
+
+**Session 1 (Real Images):**
+- Epochs: 5
+- Initial Loss: 1.6423
+- Final Loss: 1.3251
+- Improvement: 19.3%
+
+**Session 2 (Synthetic Images):**
+- Epochs: 10
+- Initial Loss: 1.6829
+- Final Loss: 1.3708
+- Improvement: 18.55%
+
+## Troubleshooting
+
+### Common Issues
+
+#### 1. CUDA Out of Memory
 
 ```bash
-# Profile training
-python -m cProfile -s cumulative src/train.py
+# Reduce batch size in config.yaml
+# training:
+#   batch_size: 16
 
-# Profile data loading
-python -c "
-from src.dataset import get_dataloaders
-import time
-
-train_loader, _, _ = get_dataloaders(batch_size=32)
-start = time.time()
-for batch in train_loader:
-    pass
-print(f'Total time: {time.time() - start:.2f}s')
-"
+# Or use CPU
+python src/train.py --device cpu
 ```
+
+#### 2. Missing Data Files
+
+```bash
+# Ensure data directory exists and contains required files
+mkdir -p data/raw data/annotations data/splits
+
+# Check COCO JSON file exists
+ls -lh data/annotations/instances.json
+```
+
+#### 3. Model Not Found
+
+```bash
+# Download or train model
+python src/train.py
+
+# Verify checkpoint
+ls -lh models/best_model.pth
+```
+
+#### 4. Streamlit Issues
+
+```bash
+# Clear Streamlit cache
+streamlit cache clear
+
+# Reinstall Streamlit
+pip install --force-reinstall streamlit
+```
+
+## Recent Changes
+
+### Version 1.1.0 (Latest)
+
+- ✅ Simplified Streamlit app to 3 core pages
+- ✅ Removed redundant script files
+- ✅ Enhanced Live Demo with blue bounding boxes
+- ✅ Added comprehensive test suite
+- ✅ Improved documentation
+- ✅ Cleaned up project structure
+
+### Previous Versions
+
+- v1.0.0: Initial release with full pipeline
 
 ## Contributing
 
@@ -665,28 +522,23 @@ Contributions are welcome! Please follow these guidelines:
 
 This project is licensed under the MIT License - see LICENSE file for details.
 
-
-```
-
 ## References
 
 - [COCO Dataset Format](https://cocodataset.org/#format-data)
-- [Grounding DINO](https://arxiv.org/abs/2303.05499)
 - [PyTorch Documentation](https://pytorch.org/docs/)
+- [Streamlit Documentation](https://docs.streamlit.io/)
 - [Weights & Biases](https://wandb.ai/)
-- [FAISS Vector Database](https://github.com/facebookresearch/faiss)
 
 ## Support
 
 For issues, questions, or suggestions:
 
 1. Check [Troubleshooting](#troubleshooting) section
-2. Review existing [GitHub Issues](https://github.com/your-org/robotic-arm-detection/issues)
-3. Create a new issue with detailed information
-4. Contact: support@example.com
+2. Create a GitHub Issue with detailed information
+3. Review existing issues for solutions
 
 ---
 
-**Last Updated**: December 2024  
-**Version**: 1.0.0  
-**Maintainer**: Your Organization
+**Last Updated**: January 2025
+**Version**: 1.1.0
+**Repository**: https://github.com/Shilpatil2801/Auggle-AI-Assessment
