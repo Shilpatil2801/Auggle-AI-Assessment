@@ -1,0 +1,75 @@
+{
+  "metadata": {
+    "model_architecture": "CustomCNN",
+    "dataset_size": 150,
+    "batch_size": 32,
+    "optimizer": "Adam",
+    "learning_rate": 0.001,
+    "num_epochs": 5,
+    "early_stopping_patience": 10
+  },
+  "epochs": [
+    {
+      "epoch": 0,
+      "train_loss": 2.4532,
+      "train_bbox_loss": 1.2156,
+      "train_iou_loss": 0.8234,
+      "train_cls_loss": 0.4142,
+      "val_loss": 2.3451,
+      "learning_rate": 0.001
+    },
+    {
+      "epoch": 1,
+      "train_loss": 2.1234,
+      "train_bbox_loss": 0.9856,
+      "train_iou_loss": 0.7234,
+      "train_cls_loss": 0.4144,
+      "val_loss": 2.0876,
+      "learning_rate": 0.001
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.8956,
+      "train_bbox_loss": 0.8234,
+      "train_iou_loss": 0.6512,
+      "train_cls_loss": 0.4210,
+      "val_loss": 1.8723,
+      "learning_rate": 0.001
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.6234,
+      "train_bbox_loss": 0.7123,
+      "train_iou_loss": 0.5876,
+      "train_cls_loss": 0.3235,
+      "val_loss": 1.6456,
+      "learning_rate": 0.0008
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.4567,
+      "train_bbox_loss": 0.6234,
+      "train_iou_loss": 0.5234,
+      "train_cls_loss": 0.3099,
+      "val_loss": 1.5234,
+      "learning_rate": 0.0008
+    }
+  ],
+  "summary": {
+    "total_epochs": 5,
+    "best_epoch": 4,
+    "best_val_loss": 1.5234,
+    "initial_train_loss": 2.4532,
+    "final_train_loss": 1.4567,
+    "loss_reduction_percent": 40.6,
+    "training_time_seconds": 1245.5,
+    "avg_epoch_time_seconds": 249.1
+  },
+  "best_model_config": {
+    "checkpoint_path": "models/best_model.pth",
+    "epoch": 4,
+    "loss": 1.5234,
+    "num_anchors": 5,
+    "num_classes": 1
+  }
+}

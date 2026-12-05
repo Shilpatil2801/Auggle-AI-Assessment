@@ -16,6 +16,190 @@ import numpy as np
 
 
 # ---------------------------------------------------------------------------
+# Embedding generation utilities (FR5.1)
+# ---------------------------------------------------------------------------
+
+def initialize_embedding_model(model_name: str = "sentence-transformers/all-MiniLM-L6-v2") -> Any:
+    """
+    Initialize and return a SentenceTransformer embedding model.
+    
+    The model converts text descriptions to 384-dimensional embeddings
+    for semantic search in the vector database.
+    
+    Args:
+        model_name: HuggingFace model identifier for SentenceTransformer.
+                   Defaults to all-MiniLM-L6-v2 (384-dim, lightweight).
+    
+    Returns:
+        Initialized SentenceTransformer model instance.
+    
+    Raises:
+        ImportError: If sentence-transformers is not installed.
+    
+    Example:
+        >>> embedder = initialize_embedding_model()
+        >>> embeddings = encode_text(embedder, "industrial robotic arm")
+        >>> print(embeddings.shape)
+        (384,)
+    """
+    try:
+        from sentence_transformers import SentenceTransformer  # type: ignore
+        return SentenceTransformer(model_name)
+    except ImportError as e:
+        raise ImportError(
+            "sentence-transformers is required for embedding generation. "
+            "Install with: pip install sentence-transformers"
+        ) from e
+
+
+def encode_text(embedder: Any, text: str | list[str]) -> np.ndarray:
+    """
+    Encode one or more text descriptions to embedding vectors.
+    
+    Converts text descriptions of COCO annotations to dense vector
+    representations suitable for semantic similarity search and RAG.
+    
+    Args:
+        embedder: SentenceTransformer model instance from initialize_embedding_model().
+        text: Single text string or list of text strings to encode.
+    
+    Returns:
+        NumPy array of embeddings:
+        - Single string: array of shape (384,)
+        - List of strings: array of shape (N, 384)
+    
+    Raises:
+        TypeError: If text is not a string or list of strings.
+        ValueError: If text is an empty string or empty list.
+    
+    Example:
+        >>> embedder = initialize_embedding_model()
+        >>> # Single text
+        >>> emb = encode_text(embedder, "robotic arm at bbox [100, 150, 200, 300]")
+        >>> print(emb.shape)
+        (384,)
+        
+        >>> # Batch encoding
+        >>> texts = [
+        ...     "Image 001: bbox=[100, 150, 200, 300], area=60000",
+        ...     "Image 002: bbox=[350, 100, 150, 200], area=30000",
+        ... ]
+        >>> embeddings = encode_text(embedder, texts)
+        >>> print(embeddings.shape)
+        (2, 384)
+    """
+    # Validate input
+    if isinstance(text, str):
+        if not text.strip():
+            raise ValueError("Text cannot be empty")
+        text_list = [text]
+        squeeze_output = True
+    elif isinstance(text, list):
+        if not text:
+            raise ValueError("Text list cannot be empty")
+        if not all(isinstance(t, str) for t in text):
+            raise TypeError("All items in text list must be strings")
+        if not any(t.strip() for t in text):
+            raise ValueError("At least one non-empty text string is required")
+        text_list = text
+        squeeze_output = False
+    else:
+        raise TypeError("text must be a string or list of strings")
+    
+    # Encode texts
+    embeddings = embedder.encode(text_list, convert_to_numpy=True, show_progress_bar=False)
+    
+    # Ensure float32 format for vector DB compatibility
+    embeddings = np.array(embeddings, dtype=np.float32)
+    
+    # Return single embedding for single input
+    if squeeze_output and embeddings.ndim == 2:
+        return embeddings[0]
+    
+    return embeddings
+
+
+def encode_annotations(
+    embedder: Any,
+    annotations: list[dict[str, Any]],
+    image_map: dict[int, dict[str, Any]] | None = None,
+) -> np.ndarray:
+    """
+    Encode COCO annotation descriptions to embeddings.
+    
+    Converts a batch of COCO annotations to text descriptions,
+    then encodes them to embeddings for indexing in the vector database.
+    
+    Text description format: "Image {filename}: bbox={[x,y,w,h]}, area={area}"
+    
+    Args:
+        embedder: SentenceTransformer model instance.
+        annotations: List of COCO annotation dictionaries with keys:
+                    - id: Annotation ID
+                    - image_id: ID of image containing annotation
+                    - bbox: [x, y, width, height] coordinates
+                    - area: Bounding box area in pixels
+        image_map: Optional dict mapping image IDs to image info dicts.
+                  If provided, includes image filename in description.
+                  If None, uses generic "Image {image_id}" format.
+    
+    Returns:
+        NumPy array of shape (N, 384) where N is number of annotations.
+    
+    Raises:
+        ValueError: If annotations list is empty.
+        KeyError: If required annotation fields are missing.
+    
+    Example:
+        >>> embedder = initialize_embedding_model()
+        >>> annotations = [
+        ...     {"id": 1, "image_id": 1, "bbox": [100, 150, 200, 300], "area": 60000},
+        ...     {"id": 2, "image_id": 1, "bbox": [350, 100, 150, 200], "area": 30000},
+        ... ]
+        >>> image_map = {
+        ...     1: {"file_name": "image_001.jpg"}
+        ... }
+        >>> embeddings = encode_annotations(embedder, annotations, image_map)
+        >>> print(embeddings.shape)
+        (2, 384)
+    """
+    if not annotations:
+        raise ValueError("Annotations list cannot be empty")
+    
+    texts = []
+    for ann in annotations:
+        # Validate required fields
+        if "image_id" not in ann:
+            raise KeyError(f"Annotation {ann.get('id')} missing 'image_id' field")
+        if "bbox" not in ann:
+            raise KeyError(f"Annotation {ann.get('id')} missing 'bbox' field")
+        if "area" not in ann:
+            raise KeyError(f"Annotation {ann.get('id')} missing 'area' field")
+        
+        # Build text description
+        image_id = ann["image_id"]
+        bbox = ann["bbox"]
+        area = ann["area"]
+        
+        if image_map and image_id in image_map:
+            file_name = image_map[image_id].get("file_name", f"image_{image_id}")
+        else:
+            file_name = f"image_{image_id}"
+        
+        text = f"Image {file_name}: annotation id={ann.get('id', '?')}, bbox={bbox}, area={area:.1f}"
+        texts.append(text)
+    
+    # Encode all texts in batch
+    embeddings = encode_text(embedder, texts)
+    
+    # Ensure 2D output even for single annotation
+    if embeddings.ndim == 1:
+        embeddings = embeddings.reshape(1, -1)
+    
+    return embeddings
+
+
+# ---------------------------------------------------------------------------
 # Custom exceptions
 # ---------------------------------------------------------------------------
 
@@ -344,14 +528,8 @@ class DatasetAuditor:
 
     @staticmethod
     def _init_embedder(model_name: str) -> Any:
-        try:
-            from sentence_transformers import SentenceTransformer  # type: ignore
-            return SentenceTransformer(model_name)
-        except ImportError as e:
-            raise ImportError(
-                "sentence-transformers is required. Install with: "
-                "pip install sentence-transformers"
-            ) from e
+        """Initialize embedder using the embedding generation utility."""
+        return initialize_embedding_model(model_name)
 
     @staticmethod
     def _init_vector_db(db_type: str) -> FAISSVectorDB:
@@ -362,22 +540,34 @@ class DatasetAuditor:
     def _index_annotations(self) -> None:
         """Embed all annotations and store them in the vector database."""
         image_map = {img["id"]: img for img in self._coco_data.get("images", [])}
-        texts: list[str] = []
-
-        for ann in self._coco_data.get("annotations", []):
-            img = image_map.get(ann["image_id"], {})
-            file_name = img.get("file_name", "unknown")
-            bbox = ann.get("bbox", [])
-            area = ann.get("area", 0)
+        annotations = self._coco_data.get("annotations", [])
+        
+        if not annotations:
+            return
+        
+        # Use the embedding utility function
+        embeddings = encode_annotations(self._embedder, annotations, image_map)
+        
+        # Create corresponding text descriptions for storage
+        texts = []
+        for ann in annotations:
+            image_id = ann["image_id"]
+            bbox = ann["bbox"]
+            area = ann["area"]
+            
+            if image_map and image_id in image_map:
+                file_name = image_map[image_id].get("file_name", f"image_{image_id}")
+            else:
+                file_name = f"image_{image_id}"
+            
             text = (
                 f"Image {file_name}: annotation id={ann['id']}, "
                 f"bbox={bbox}, area={area:.1f}"
             )
             texts.append(text)
-
-        if texts:
-            embeddings = self._embedder.encode(texts, show_progress_bar=False)
-            self._vector_db.add(np.array(embeddings, dtype=np.float32), texts)
+        
+        # Store in vector database
+        self._vector_db.add(embeddings, texts)
 
     # ------------------------------------------------------------------
     # Tool registration

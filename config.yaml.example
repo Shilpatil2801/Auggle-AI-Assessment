@@ -1,0 +1,387 @@
+# Configuration File for Industrial Robotic Arm Object Detection Pipeline
+# This file contains all hyperparameters and settings for the system
+# 
+# SETUP INSTRUCTIONS:
+# 1. Copy this file to config.yaml: cp config.yaml.example config.yaml
+# 2. Update values as needed for your environment
+# 3. Keep sensitive information (API keys, passwords) in .env file instead
+#
+# Configuration Guide:
+# - All paths are relative to the project root
+# - Device: Use "cuda" for GPU (requires PyTorch with CUDA support), "cpu" for CPU-only
+# - Thresholds: 0.0 to 1.0 scale (lower = more sensitive)
+# - Random seeds: Use any integer for reproducibility
+
+# ============================================================================
+# Data Collection Settings
+# ============================================================================
+# Controls web scraping behavior for collecting robotic arm images
+data_collection:
+  # Minimum number of images to collect before proceeding
+  # Recommended: 150+ images for good model generalization
+  min_images: 150
+  
+  # Search queries to use for image collection
+  # These are passed to the image search engine via Playwright
+  search_queries:
+    - "industrial robotic arm"
+    - "manufacturing robot arm"
+    - "robot arm assembly line"
+  
+  # Directory where raw images will be downloaded
+  # Created automatically if it doesn't exist
+  output_dir: "data/raw"
+  
+  # Run browser in headless mode (no GUI)
+  # Set to false to see the browser during scraping (useful for debugging)
+  headless_browser: true
+  
+  # Timeout in seconds for each web request
+  # Increase if network is slow, decrease if collecting is too slow
+  timeout_seconds: 30
+
+# ============================================================================
+# Grounding DINO Annotation Settings
+# ============================================================================
+# Controls automatic bounding box annotation using foundation models
+annotation:
+  # Pretrained model identifier
+  # IDEA-Research/grounding-dino-base: Recommended for balance of speed/quality
+  # IDEA-Research/grounding-dino-tiny: Faster, lower quality
+  model_name: "IDEA-Research/grounding-dino-base"
+  
+  # Confidence threshold for keeping bounding box predictions
+  # Range: 0.0 to 1.0 (higher = stricter filtering)
+  # Recommended: 0.35 (balances precision/recall)
+  # Increase if too many false positives, decrease if missing objects
+  confidence_threshold: 0.35
+  
+  # Text prompt for open-vocabulary object detection
+  # Describes what to detect in images
+  text_prompt: "industrial robotic arm"
+  
+  # Device to run model on
+  # "cuda": GPU (requires NVIDIA GPU and CUDA support)
+  # "cpu": CPU-only (slower but works everywhere)
+  device: "cuda"  # or "cpu"
+
+# ============================================================================
+# Dataset Settings
+# ============================================================================
+# Controls dataset loading and preprocessing
+dataset:
+  # Path to COCO format annotations file
+  # Should be created by collect_and_annotate.py
+  coco_annotations_path: "data/annotations/instances.json"
+  
+  # Root directory containing all images
+  image_root: "data/raw"
+  
+  # Target image size for preprocessing
+  # Images will be resized to this height x width
+  # Must be square for compatibility with model
+  # Larger size = more detail but slower training
+  target_size: [640, 640]
+  
+  # Train/validation/test split ratios
+  # Must sum to 1.0
+  # Example: 0.70 (70% train) + 0.15 (15% val) + 0.15 (15% test) = 1.0
+  splits:
+    train: 0.70   # Training set for model learning
+    val: 0.15     # Validation set for tuning
+    test: 0.15    # Test set for final evaluation
+  
+  # Random seed for reproducibility
+  # Same seed produces identical train/val/test splits
+  # Change seed to create different splits
+  random_seed: 42
+
+# ============================================================================
+# DataLoader Settings
+# ============================================================================
+# Controls batching and loading of data for training
+dataloader:
+  # Number of samples per batch
+  # Larger batches = more stable gradients but higher memory usage
+  # Recommended: 32 (adjust based on GPU memory)
+  batch_size: 32
+  
+  # Number of worker processes for data loading
+  # More workers = faster loading but higher CPU usage
+  # Set to 0 for single-process loading (slower but useful for debugging)
+  # Recommended: 4 (adjust based on CPU cores)
+  num_workers: 4
+  
+  # Pin memory in DataLoader for faster GPU transfer
+  # Set to true when using GPU, false when using CPU
+  pin_memory: true
+  
+  # Shuffle training data between epochs
+  # true: Random order (better for training)
+  # false: Keep original order (useful for debugging)
+  shuffle_train: true
+
+# ============================================================================
+# Model Architecture Settings
+# ============================================================================
+# Controls CNN architecture parameters
+model:
+  # Number of anchor boxes per spatial location
+  # More anchors = can detect more object variations
+  num_anchors: 5
+  
+  # Input image channels
+  # 3 = RGB images (standard)
+  # 1 = Grayscale (not recommended for this task)
+  input_channels: 3
+  
+  # Number of object classes
+  # 1 = Single class "industrial robotic arm"
+  # (Background is handled automatically)
+  num_classes: 1
+  
+  # Architecture type
+  # Currently only "CustomCNN" is implemented
+  architecture: "CustomCNN"
+
+# ============================================================================
+# Training Settings
+# ============================================================================
+# Controls model training behavior
+training:
+  # Maximum number of training epochs
+  # One epoch = one pass through entire training dataset
+  # Recommended: 50 (can stop early if model converges)
+  num_epochs: 50
+  
+  # Initial learning rate
+  # Controls how much weights update per gradient step
+  # Smaller = slower training but more stable
+  # Larger = faster training but risk of divergence
+  # Recommended: 0.001 (1e-3)
+  learning_rate: 0.001
+  
+  # Optimizer algorithm
+  # "Adam": Adaptive learning rate (recommended)
+  # "SGD": Standard gradient descent
+  optimizer: "Adam"
+  
+  # Learning rate scheduler
+  # Automatically reduces LR when progress plateaus
+  # "ReduceLROnPlateau": Best for small datasets
+  # "StepLR": Reduce every N epochs
+  scheduler: "ReduceLROnPlateau"
+  
+  # Scheduler patience: epochs to wait before reducing LR
+  # Only for ReduceLROnPlateau
+  scheduler_patience: 3
+  
+  # Factor to multiply learning rate by
+  # new_lr = current_lr * factor (e.g., 0.1 = 10x reduction)
+  scheduler_factor: 0.5
+  
+  # Early stopping patience: epochs to wait before stopping
+  # If validation loss doesn't improve for this many epochs, training stops
+  # Prevents overfitting on small datasets
+  early_stopping_patience: 10
+  
+  # Loss function weights
+  # Balance between different loss components
+  # Higher weight = penalize that component more
+  loss_weights:
+    # Weight for bounding box MSE loss
+    # Controls precision of box coordinate regression
+    lambda_bbox: 1.0
+    
+    # Weight for IoU loss
+    # Controls how well boxes overlap with ground truth
+    lambda_iou: 1.0
+    
+    # Weight for classification loss
+    # Controls detection confidence scores
+    lambda_cls: 1.0
+  
+  # Directory to save model checkpoints
+  checkpoint_dir: "models"
+  
+  # Path to best model checkpoint
+  # Automatically updated during training
+  best_model_path: "models/best_model.pth"
+
+# ============================================================================
+# Experiment Tracking with Weights & Biases
+# ============================================================================
+# Configuration for W&B experiment tracking
+# Sign up at https://wandb.ai to use this feature
+wandb:
+  # W&B project name
+  # Create a project at https://wandb.ai/projects
+  # All runs will be grouped under this project
+  project: "robotic-arm-detection"
+  
+  # W&B account username
+  # Leave as null to use default account
+  # Set to your username to organize runs under your account
+  entity: null
+  
+  # Tags for organizing and filtering runs
+  # Useful for grouping related experiments
+  tags:
+    - "object-detection"
+    - "coco-dataset"
+    - "custom-cnn"
+  
+  # Disable W&B tracking
+  # Set to true if you don't have W&B account or don't want to track
+  # Training metrics will still be saved to logs/
+  disabled: false
+
+# ============================================================================
+# LLM Auditor Settings
+# ============================================================================
+# Configuration for LLM-based dataset auditing
+llm_auditor:
+  # LLM provider for data quality analysis
+  # "openai": Uses GPT-4 (requires OPENAI_API_KEY)
+  # "anthropic": Uses Claude (requires ANTHROPIC_API_KEY)
+  # "ollama": Local model (requires Ollama running on localhost:11434)
+  llm_provider: "openai"
+  
+  # Embedding model for semantic similarity
+  # sentence-transformers/all-MiniLM-L6-v2: Fast and lightweight
+  # sentence-transformers/all-mpnet-base-v2: Higher quality but slower
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+  
+  # Vector database for storing embeddings
+  # "faiss": Fast similarity search (recommended for small datasets)
+  # "chroma": Lightweight with persistence
+  # "pinecone": Cloud-based (requires API key)
+  vector_db_type: "faiss"
+  
+  # Temperature for LLM responses
+  # Range: 0.0 to 2.0
+  # 0.0 = deterministic (same response each time)
+  # 1.0 = moderate creativity
+  # 2.0 = very random
+  # Recommended: 0.7 for balanced responses
+  temperature: 0.7
+  
+  # Maximum tokens in LLM response
+  # Controls response length
+  # Higher = longer responses but slower generation
+  max_tokens: 500
+
+# ============================================================================
+# Logging Settings
+# ============================================================================
+# Configuration for logging and metrics saving
+logging:
+  # Directory for log files
+  log_dir: "logs"
+  
+  # File to save training metrics
+  # Format: JSON (easy to parse and visualize)
+  metrics_file: "logs/training_metrics.json"
+  
+  # Logging level
+  # "DEBUG": Very verbose (useful for troubleshooting)
+  # "INFO": Standard (recommended)
+  # "WARNING": Only warnings and errors
+  # "ERROR": Only errors
+  log_level: "INFO"
+  
+  # Format string for log messages
+  # %(asctime)s = timestamp
+  # %(name)s = logger name
+  # %(levelname)s = log level (INFO, ERROR, etc.)
+  # %(message)s = log message
+  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# ============================================================================
+# Inference Settings
+# ============================================================================
+# Configuration for running inference with trained model
+inference:
+  # Confidence threshold for predictions
+  # Predictions below this are discarded
+  # Range: 0.0 to 1.0
+  # Recommended: 0.5 (requires 50% confidence)
+  confidence_threshold: 0.5
+  
+  # Non-Maximum Suppression threshold
+  # Removes overlapping predictions
+  # Range: 0.0 to 1.0
+  # 0.5 = remove boxes with >50% overlap
+  nms_threshold: 0.5
+  
+  # Device for inference
+  # "cuda": GPU (faster)
+  # "cpu": CPU (slower but always available)
+  device: "cuda"
+  
+  # Batch size for inference
+  # Larger = faster but more memory
+  batch_size: 32
+  
+  # Maximum inference time per image in milliseconds
+  # Used for performance monitoring
+  # Target: <500ms per image on CPU
+  max_inference_time_ms: 500
+
+# ============================================================================
+# Reproducibility Settings
+# ============================================================================
+# Configuration for ensuring reproducible results
+reproducibility:
+  # Random seed for all randomness
+  # Same seed = identical results (across runs with same hardware)
+  # Used for: numpy, torch, random, train/val/test split generation
+  # Keep this fixed if you want to reproduce results
+  random_seed: 42
+  
+  # Use deterministic algorithms in PyTorch
+  # true = slower but guaranteed reproducible
+  # false = may be faster but non-deterministic
+  deterministic: true
+  
+  # Disable cuDNN auto-tuner
+  # true = slower but reproducible
+  # false = may be faster but non-deterministic
+  # Set to true if reproducibility is critical
+  cudnn_benchmark: false
+
+# ============================================================================
+# Project Paths
+# ============================================================================
+# All paths relative to project root
+# Created automatically if they don't exist
+paths:
+  # Main data directory
+  data_dir: "data"
+  
+  # Raw downloaded images
+  raw_data_dir: "data/raw"
+  
+  # Processed images (for future preprocessing)
+  processed_data_dir: "data/processed"
+  
+  # Annotation files (COCO JSON)
+  annotations_dir: "data/annotations"
+  
+  # Train/val/test split files
+  splits_dir: "data/splits"
+  
+  # Saved model checkpoints
+  models_dir: "models"
+  
+  # Training logs and metrics
+  logs_dir: "logs"
+  
+  # Inference outputs
+  outputs_dir: "outputs"
+  
+  # Python source code
+  source_dir: "src"
+  
+  # Unit tests
+  tests_dir: "tests"

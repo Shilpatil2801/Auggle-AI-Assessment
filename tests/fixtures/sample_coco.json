@@ -1,0 +1,336 @@
+{
+  "info": {
+    "description": "Sample COCO dataset for unit tests - Industrial Robotic Arm Detection",
+    "version": "1.0",
+    "year": 2026,
+    "date_created": "2026-01-15T10:30:00"
+  },
+  "licenses": [
+    {
+      "id": 1,
+      "name": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  ],
+  "images": [
+    {
+      "id": 1,
+      "file_name": "test_image_001.jpg",
+      "width": 640,
+      "height": 480,
+      "license": 1
+    },
+    {
+      "id": 2,
+      "file_name": "test_image_002.jpg",
+      "width": 800,
+      "height": 600,
+      "license": 1
+    },
+    {
+      "id": 3,
+      "file_name": "test_image_003.jpg",
+      "width": 640,
+      "height": 480,
+      "license": 1
+    },
+    {
+      "id": 4,
+      "file_name": "test_image_004.jpg",
+      "width": 1024,
+      "height": 768,
+      "license": 1
+    },
+    {
+      "id": 5,
+      "file_name": "test_image_005.jpg",
+      "width": 640,
+      "height": 480,
+      "license": 1
+    },
+    {
+      "id": 6,
+      "file_name": "test_image_006.jpg",
+      "width": 800,
+      "height": 600,
+      "license": 1
+    },
+    {
+      "id": 7,
+      "file_name": "test_image_007.jpg",
+      "width": 640,
+      "height": 480,
+      "license": 1
+    },
+    {
+      "id": 8,
+      "file_name": "test_image_008.jpg",
+      "width": 960,
+      "height": 720,
+      "license": 1
+    },
+    {
+      "id": 9,
+      "file_name": "test_image_009.jpg",
+      "width": 640,
+      "height": 480,
+      "license": 1
+    },
+    {
+      "id": 10,
+      "file_name": "test_image_010.jpg",
+      "width": 800,
+      "height": 600,
+      "license": 1
+    }
+  ],
+  "annotations": [
+    {
+      "id": 1,
+      "image_id": 1,
+      "category_id": 1,
+      "bbox": [100, 50, 150, 200],
+      "area": 30000,
+      "iscrowd": 0
+    },
+    {
+      "id": 2,
+      "image_id": 1,
+      "category_id": 1,
+      "bbox": [350, 150, 120, 180],
+      "area": 21600,
+      "iscrowd": 0
+    },
+    {
+      "id": 3,
+      "image_id": 1,
+      "category_id": 1,
+      "bbox": [500, 100, 90, 160],
+      "area": 14400,
+      "iscrowd": 0
+    },
+    {
+      "id": 4,
+      "image_id": 2,
+      "category_id": 1,
+      "bbox": [150, 100, 180, 220],
+      "area": 39600,
+      "iscrowd": 0
+    },
+    {
+      "id": 5,
+      "image_id": 2,
+      "category_id": 1,
+      "bbox": [450, 200, 160, 190],
+      "area": 30400,
+      "iscrowd": 0
+    },
+    {
+      "id": 6,
+      "image_id": 2,
+      "category_id": 1,
+      "bbox": [600, 150, 110, 170],
+      "area": 18700,
+      "iscrowd": 0
+    },
+    {
+      "id": 7,
+      "image_id": 3,
+      "category_id": 1,
+      "bbox": [120, 80, 170, 210],
+      "area": 35700,
+      "iscrowd": 0
+    },
+    {
+      "id": 8,
+      "image_id": 3,
+      "category_id": 1,
+      "bbox": [380, 140, 140, 190],
+      "area": 26600,
+      "iscrowd": 0
+    },
+    {
+      "id": 9,
+      "image_id": 4,
+      "category_id": 1,
+      "bbox": [200, 150, 200, 240],
+      "area": 48000,
+      "iscrowd": 0
+    },
+    {
+      "id": 10,
+      "image_id": 4,
+      "category_id": 1,
+      "bbox": [550, 300, 180, 200],
+      "area": 36000,
+      "iscrowd": 0
+    },
+    {
+      "id": 11,
+      "image_id": 4,
+      "category_id": 1,
+      "bbox": [750, 200, 150, 180],
+      "area": 27000,
+      "iscrowd": 0
+    },
+    {
+      "id": 12,
+      "image_id": 5,
+      "category_id": 1,
+      "bbox": [110, 60, 160, 190],
+      "area": 30400,
+      "iscrowd": 0
+    },
+    {
+      "id": 13,
+      "image_id": 5,
+      "category_id": 1,
+      "bbox": [340, 130, 150, 200],
+      "area": 30000,
+      "iscrowd": 0
+    },
+    {
+      "id": 14,
+      "image_id": 6,
+      "category_id": 1,
+      "bbox": [130, 90, 190, 220],
+      "area": 41800,
+      "iscrowd": 0
+    },
+    {
+      "id": 15,
+      "image_id": 6,
+      "category_id": 1,
+      "bbox": [420, 170, 170, 200],
+      "area": 34000,
+      "iscrowd": 0
+    },
+    {
+      "id": 16,
+      "image_id": 6,
+      "category_id": 1,
+      "bbox": [600, 250, 130, 160],
+      "area": 20800,
+      "iscrowd": 0
+    },
+    {
+      "id": 17,
+      "image_id": 7,
+      "category_id": 1,
+      "bbox": [140, 70, 180, 210],
+      "area": 37800,
+      "iscrowd": 0
+    },
+    {
+      "id": 18,
+      "image_id": 7,
+      "category_id": 1,
+      "bbox": [370, 150, 160, 190],
+      "area": 30400,
+      "iscrowd": 0
+    },
+    {
+      "id": 19,
+      "image_id": 8,
+      "category_id": 1,
+      "bbox": [150, 120, 220, 250],
+      "area": 55000,
+      "iscrowd": 0
+    },
+    {
+      "id": 20,
+      "image_id": 8,
+      "category_id": 1,
+      "bbox": [500, 250, 190, 220],
+      "area": 41800,
+      "iscrowd": 0
+    },
+    {
+      "id": 21,
+      "image_id": 8,
+      "category_id": 1,
+      "bbox": [750, 150, 150, 200],
+      "area": 30000,
+      "iscrowd": 0
+    },
+    {
+      "id": 22,
+      "image_id": 9,
+      "category_id": 1,
+      "bbox": [100, 40, 170, 200],
+      "area": 34000,
+      "iscrowd": 0
+    },
+    {
+      "id": 23,
+      "image_id": 9,
+      "category_id": 1,
+      "bbox": [330, 110, 155, 210],
+      "area": 32550,
+      "iscrowd": 0
+    },
+    {
+      "id": 24,
+      "image_id": 10,
+      "category_id": 1,
+      "bbox": [120, 80, 185, 215],
+      "area": 39775,
+      "iscrowd": 0
+    },
+    {
+      "id": 25,
+      "image_id": 10,
+      "category_id": 1,
+      "bbox": [420, 160, 165, 195],
+      "area": 32175,
+      "iscrowd": 0
+    },
+    {
+      "id": 26,
+      "image_id": 10,
+      "category_id": 1,
+      "bbox": [600, 200, 140, 180],
+      "area": 25200,
+      "iscrowd": 0
+    },
+    {
+      "id": 27,
+      "image_id": 2,
+      "category_id": 1,
+      "bbox": [50, 50, 100, 150],
+      "area": 15000,
+      "iscrowd": 0
+    },
+    {
+      "id": 28,
+      "image_id": 3,
+      "category_id": 1,
+      "bbox": [520, 240, 95, 175],
+      "area": 16625,
+      "iscrowd": 0
+    },
+    {
+      "id": 29,
+      "image_id": 5,
+      "category_id": 1,
+      "bbox": [520, 200, 100, 160],
+      "area": 16000,
+      "iscrowd": 0
+    },
+    {
+      "id": 30,
+      "image_id": 7,
+      "category_id": 1,
+      "bbox": [520, 240, 90, 155],
+      "area": 13950,
+      "iscrowd": 0
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "name": "industrial_robotic_arm",
+      "supercategory": "robot"
+    }
+  ]
+}
