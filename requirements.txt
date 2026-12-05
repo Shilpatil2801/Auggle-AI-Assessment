@@ -7,6 +7,7 @@ scipy==1.10.1
 # Computer Vision and Image Processing
 opencv-python==4.8.0.76
 Pillow==10.0.0
+matplotlib==3.8.0
 
 # Web Automation for Data Collection
 playwright==1.38.0

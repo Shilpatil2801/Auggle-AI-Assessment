@@ -279,3 +279,112 @@ def collate_fn(
     """
     images, targets = zip(*batch)
     return torch.stack(list(images)), list(targets)
+
+
+# ---------------------------------------------------------------------------
+# DataLoader factory
+# ---------------------------------------------------------------------------
+
+def get_dataloaders(
+    coco_json_path: Path | str,
+    image_root: Path | str,
+    batch_size: int = 32,
+    num_workers: int = 4,
+    pin_memory: bool = True,
+    target_size: Tuple[int, int] = (640, 640),
+) -> dict[str, Any]:
+    """Create PyTorch DataLoaders for train/val/test splits.
+
+    Loads COCO-annotated images with preprocessing and returns configured
+    DataLoaders for training, validation, and testing.
+
+    **Validates: Requirements FR2.2, FR2.3**
+
+    Args:
+        coco_json_path: Path to COCO annotations JSON file.
+        image_root: Root directory containing images.
+        batch_size: Batch size for DataLoaders (default: 32).
+        num_workers: Number of workers for multi-process data loading (default: 4).
+                     Set to 0 for single-process loading (useful for debugging).
+        pin_memory: Whether to pin memory for GPU training (default: True).
+        target_size: (height, width) to resize images to (default: (640, 640)).
+
+    Returns:
+        Dictionary with keys "train", "val", "test", each containing a configured
+        torch.utils.data.DataLoader:
+        - "train": DataLoader with shuffle=True, num_workers=num_workers
+        - "val": DataLoader with shuffle=False, num_workers=num_workers
+        - "test": DataLoader with shuffle=False, num_workers=num_workers
+
+        All DataLoaders use the custom collate_fn to handle variable-length
+        annotation lists (variable number of bounding boxes per image).
+
+    Example:
+        >>> dataloaders = get_dataloaders(
+        ...     "data/annotations/instances.json",
+        ...     "data/raw",
+        ...     batch_size=32,
+        ...     num_workers=4,
+        ...     pin_memory=True
+        ... )
+        >>> train_loader = dataloaders["train"]
+        >>> for images, targets in train_loader:
+        ...     # images: Tensor (B, 3, H, W)
+        ...     # targets: List[Dict] with keys "boxes", "labels", "image_id", "area"
+        ...     pass
+    """
+    # Create datasets for each split
+    train_dataset = RoboticArmDataset(
+        coco_json_path=coco_json_path,
+        image_root=image_root,
+        split="train",
+        target_size=target_size,
+    )
+
+    val_dataset = RoboticArmDataset(
+        coco_json_path=coco_json_path,
+        image_root=image_root,
+        split="val",
+        target_size=target_size,
+    )
+
+    test_dataset = RoboticArmDataset(
+        coco_json_path=coco_json_path,
+        image_root=image_root,
+        split="test",
+        target_size=target_size,
+    )
+
+    # Create DataLoaders
+    train_loader = torch.utils.data.DataLoader(
+        train_dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        collate_fn=collate_fn,
+    )
+
+    val_loader = torch.utils.data.DataLoader(
+        val_dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        collate_fn=collate_fn,
+    )
+
+    test_loader = torch.utils.data.DataLoader(
+        test_dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        collate_fn=collate_fn,
+    )
+
+    return {
+        "train": train_loader,
+        "val": val_loader,
+        "test": test_loader,
+    }

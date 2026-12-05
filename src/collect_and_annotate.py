@@ -440,7 +440,7 @@ async def run_pipeline(
     output_dir: Path = Path("data"),
     text_prompt: str = "industrial robotic arm",
     confidence_threshold: float = 0.35,
-) -> None:
+) -> dict[str, Any]:
     """End-to-end scraping + annotation pipeline.
 
     Args:
@@ -449,34 +449,180 @@ async def run_pipeline(
         output_dir: Root data directory.
         text_prompt: Grounding DINO text prompt.
         confidence_threshold: Confidence threshold for annotations.
+
+    Returns:
+        Dictionary with pipeline results containing:
+        - images_collected: Number of images successfully scraped
+        - images_annotated: Number of images with at least one annotation
+        - total_annotations: Total number of bounding boxes generated
+        - coco_path: Path to generated COCO JSON file
+        - validation_passed: Whether COCO validation succeeded
+        - validation_errors: List of validation errors/warnings (if any)
+
+    Raises:
+        ScrapingError: If unable to reach minimum image count.
+        AnnotationError: If COCO JSON is invalid after generation.
     """
+    from src.coco_utils import load_coco, validate_coco  # type: ignore
+
     raw_dir = output_dir / "raw"
     ann_path = output_dir / "annotations" / "instances.json"
 
-    # 1. Scrape
-    scraper = ImageScraper()
-    images = await scraper.scrape_images(
-        search_queries=search_queries,
-        min_images=min_images,
-        output_dir=raw_dir,
-    )
+    logger.info("=" * 70)
+    logger.info("STARTING COLLECTION PIPELINE")
+    logger.info("=" * 70)
+    logger.info("Target minimum images: %d", min_images)
+    logger.info("Search queries: %s", ", ".join(search_queries))
+    logger.info("Confidence threshold: %.2f", confidence_threshold)
 
-    # 2. Annotate
+    # =========================================================================
+    # PHASE 1: Image Scraping
+    # =========================================================================
+    logger.info("\n[PHASE 1/3] Scraping images...")
+    scraper = ImageScraper()
+    try:
+        images = await scraper.scrape_images(
+            search_queries=search_queries,
+            min_images=min_images,
+            output_dir=raw_dir,
+        )
+        logger.info("✓ Successfully scraped %d images", len(images))
+    except ScrapingError as e:
+        logger.error("✗ Scraping failed: %s", e)
+        raise
+
+    # Validate minimum images reached
+    if len(images) < min_images:
+        error_msg = (
+            f"Collected {len(images)} images, but minimum {min_images} required. "
+            "Try adding more search queries."
+        )
+        logger.error("✗ %s", error_msg)
+        raise ScrapingError(error_msg)
+
+    # =========================================================================
+    # PHASE 2: Image Annotation
+    # =========================================================================
+    logger.info("\n[PHASE 2/3] Annotating images with Grounding DINO...")
     annotator = GroundingDINOAnnotator(confidence_threshold=confidence_threshold)
     all_annotations: List[List[BoundingBox]] = []
+    images_with_annotations = 0
+    total_annotations = 0
+    skipped_images: list[tuple[str, str]] = []
 
-    for img_meta in images:
+    for idx, img_meta in enumerate(images, 1):
         try:
             bboxes = annotator.annotate_image(img_meta.file_path, text_prompt=text_prompt)
+            if len(bboxes) > 0:
+                images_with_annotations += 1
+                total_annotations += len(bboxes)
+                logger.debug(
+                    "Image %d/%d: %s - %d annotations",
+                    idx,
+                    len(images),
+                    img_meta.file_path.name,
+                    len(bboxes),
+                )
+            else:
+                logger.debug(
+                    "Image %d/%d: %s - NO ANNOTATIONS",
+                    idx,
+                    len(images),
+                    img_meta.file_path.name,
+                )
+                skipped_images.append((img_meta.file_path.name, "No objects detected"))
         except Exception as exc:
-            logger.warning("Annotation failed for %s: %s", img_meta.file_path.name, exc)
+            logger.debug(
+                "Image %d/%d: %s - ANNOTATION ERROR: %s",
+                idx,
+                len(images),
+                img_meta.file_path.name,
+                str(exc),
+            )
+            skipped_images.append((img_meta.file_path.name, f"Annotation error: {exc}"))
             bboxes = []
+
         all_annotations.append(bboxes)
 
-    # 3. Export COCO
-    create_coco_annotations(images, all_annotations, ann_path)
+    logger.info(
+        "✓ Annotation complete: %d/%d images annotated, %d total annotations",
+        images_with_annotations,
+        len(images),
+        total_annotations,
+    )
 
-    logger.info("Pipeline complete. Annotations saved to %s", ann_path)
+    if skipped_images:
+        logger.warning("\nSkipped images (%d):", len(skipped_images))
+        for img_name, reason in skipped_images[:10]:  # Show first 10
+            logger.warning("  - %s: %s", img_name, reason)
+        if len(skipped_images) > 10:
+            logger.warning("  ... and %d more", len(skipped_images) - 10)
+
+    # =========================================================================
+    # PHASE 3: COCO JSON Generation
+    # =========================================================================
+    logger.info("\n[PHASE 3/3] Generating COCO JSON...")
+    try:
+        create_coco_annotations(images, all_annotations, ann_path)
+        logger.info("✓ COCO JSON written: %s", ann_path)
+    except Exception as e:
+        logger.error("✗ Failed to create COCO annotations: %s", e)
+        raise AnnotationError(f"COCO generation failed: {e}") from e
+
+    # =========================================================================
+    # VALIDATION: COCO Schema and Content
+    # =========================================================================
+    logger.info("\n[VALIDATION] Validating COCO JSON...")
+    try:
+        coco_data = load_coco(ann_path)
+        is_valid, errors = validate_coco(coco_data)
+
+        if errors:
+            logger.info("Validation messages:")
+            for error in errors:
+                if error.startswith("WARNING"):
+                    logger.warning("  %s", error)
+                else:
+                    logger.error("  %s", error)
+
+        if not is_valid:
+            logger.error("✗ COCO validation FAILED")
+            raise AnnotationError(
+                f"COCO validation failed with {len(errors)} errors. "
+                "Please review the logs above."
+            )
+        else:
+            logger.info("✓ COCO validation PASSED")
+
+    except FileNotFoundError as e:
+        logger.error("✗ COCO file not found: %s", e)
+        raise AnnotationError(f"COCO file missing: {e}") from e
+    except Exception as e:
+        logger.error("✗ COCO validation error: %s", e)
+        raise AnnotationError(f"Validation error: {e}") from e
+
+    # =========================================================================
+    # SUMMARY
+    # =========================================================================
+    logger.info("\n" + "=" * 70)
+    logger.info("PIPELINE COMPLETE - SUMMARY")
+    logger.info("=" * 70)
+    logger.info("Images collected:        %d", len(images))
+    logger.info("Images annotated:        %d", images_with_annotations)
+    logger.info("Total annotations:       %d", total_annotations)
+    logger.info("Images skipped:          %d", len(skipped_images))
+    logger.info("COCO file:               %s", ann_path)
+    logger.info("COCO validation:         PASSED ✓")
+    logger.info("=" * 70 + "\n")
+
+    return {
+        "images_collected": len(images),
+        "images_annotated": images_with_annotations,
+        "total_annotations": total_annotations,
+        "coco_path": str(ann_path),
+        "validation_passed": True,
+        "validation_errors": errors if errors else [],
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -484,10 +630,65 @@ async def run_pipeline(
 # ---------------------------------------------------------------------------
 
 def main() -> None:
-    import argparse
+    """Main CLI entry point for the collection pipeline.
 
-    p = argparse.ArgumentParser(description="Scrape and annotate robotic arm images")
-    p.add_argument(
+    Orchestrates the full scraping → annotation → COCO generation workflow
+    with comprehensive logging, progress reporting, and error handling.
+
+    Command-line Arguments:
+        --queries: Search queries to use for scraping (space-separated list)
+                  Default: ["industrial robotic arm", "robotic arm manufacturing", ...]
+        --min_images: Minimum number of images to collect
+                     Default: 150
+        --output_dir: Root output directory for data/raw and data/annotations
+                     Default: "data"
+        --prompt: Text prompt for Grounding DINO detection
+                 Default: "industrial robotic arm"
+        --confidence: Confidence threshold for object detection
+                     Default: 0.35
+        --seed: Random seed for reproducibility
+               Default: 42
+        --log_level: Logging verbosity (DEBUG, INFO, WARNING, ERROR)
+                    Default: INFO
+
+    Exit Codes:
+        0: Pipeline completed successfully
+        1: Scraping failed (minimum images not reached)
+        2: Annotation validation failed
+        3: COCO generation or validation error
+        4: Argument parsing error
+
+    Examples:
+        # Run with default settings
+        python -m src.collect_and_annotate
+
+        # Increase minimum image count and set custom output
+        python -m src.collect_and_annotate --min_images 200 --output_dir data_v2
+
+        # Use custom search queries and confidence threshold
+        python -m src.collect_and_annotate --queries "robot arm" "mechanical arm" --confidence 0.4
+
+        # Enable debug logging
+        python -m src.collect_and_annotate --log_level DEBUG
+    """
+    import argparse
+    import sys
+
+    # =========================================================================
+    # Argument Parsing
+    # =========================================================================
+    parser = argparse.ArgumentParser(
+        description="Scrape and annotate industrial robotic arm images",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python -m src.collect_and_annotate --help
+  python -m src.collect_and_annotate --min_images 200
+  python -m src.collect_and_annotate --log_level DEBUG
+        """,
+    )
+
+    parser.add_argument(
         "--queries",
         nargs="+",
         default=[
@@ -497,22 +698,140 @@ def main() -> None:
             "industrial robot welding",
             "robotic arm assembly line",
         ],
+        help="Search queries for image scraping (default: %(default)s)",
     )
-    p.add_argument("--min_images", type=int, default=150)
-    p.add_argument("--output_dir", type=str, default="data")
-    p.add_argument("--prompt", type=str, default="industrial robotic arm")
-    p.add_argument("--confidence", type=float, default=0.35)
-    args = p.parse_args()
+    parser.add_argument(
+        "--min_images",
+        type=int,
+        default=150,
+        help="Minimum number of images to collect (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--output_dir",
+        type=str,
+        default="data",
+        help="Root output directory (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--prompt",
+        type=str,
+        default="industrial robotic arm",
+        help="Text prompt for Grounding DINO (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--confidence",
+        type=float,
+        default=0.35,
+        help="Confidence threshold for detection (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for reproducibility (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--log_level",
+        type=str,
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="Logging verbosity (default: %(default)s)",
+    )
 
-    asyncio.run(
-        run_pipeline(
-            search_queries=args.queries,
-            min_images=args.min_images,
-            output_dir=Path(args.output_dir),
-            text_prompt=args.prompt,
-            confidence_threshold=args.confidence,
-        )
+    try:
+        args = parser.parse_args()
+    except SystemExit as e:
+        sys.exit(4)  # Argument parsing error
+
+    # =========================================================================
+    # Initialize Logging
+    # =========================================================================
+    # Configure root logger with more detailed formatting
+    logging.basicConfig(
+        level=getattr(logging, args.log_level),
+        format="%(asctime)s | %(name)s | %(levelname)-8s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
+
+    logger.info("Collection Pipeline Starting")
+    logger.info("Log level: %s", args.log_level)
+
+    # =========================================================================
+    # Validate Arguments
+    # =========================================================================
+    if args.min_images <= 0:
+        logger.error("Error: min_images must be positive, got %d", args.min_images)
+        sys.exit(4)
+
+    if not 0.0 < args.confidence < 1.0:
+        logger.error("Error: confidence must be in (0, 1), got %.2f", args.confidence)
+        sys.exit(4)
+
+    if not args.queries:
+        logger.error("Error: at least one search query is required")
+        sys.exit(4)
+
+    # =========================================================================
+    # Set Random Seed
+    # =========================================================================
+    import random
+
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    logger.info("Random seed set to %d", args.seed)
+
+    # =========================================================================
+    # Run Pipeline
+    # =========================================================================
+    logger.info("\nInitializing pipeline with configuration:")
+    logger.info("  Queries:     %s", ", ".join(args.queries))
+    logger.info("  Min images:  %d", args.min_images)
+    logger.info("  Output dir:  %s", args.output_dir)
+    logger.info("  Prompt:      %s", args.prompt)
+    logger.info("  Confidence:  %.2f", args.confidence)
+
+    try:
+        result = asyncio.run(
+            run_pipeline(
+                search_queries=args.queries,
+                min_images=args.min_images,
+                output_dir=Path(args.output_dir),
+                text_prompt=args.prompt,
+                confidence_threshold=args.confidence,
+            )
+        )
+
+        logger.info("\nPipeline Result:")
+        logger.info("  Images collected:    %d", result["images_collected"])
+        logger.info("  Images annotated:    %d", result["images_annotated"])
+        logger.info("  Total annotations:   %d", result["total_annotations"])
+        logger.info("  COCO path:           %s", result["coco_path"])
+        logger.info("  Validation passed:   %s", result["validation_passed"])
+
+        if result["validation_errors"]:
+            logger.info("\nValidation notes:")
+            for error in result["validation_errors"][:5]:
+                logger.info("  - %s", error)
+
+        logger.info("\n✓ Pipeline completed successfully!")
+        sys.exit(0)
+
+    except ScrapingError as e:
+        logger.error("\n✗ SCRAPING ERROR: %s", e)
+        sys.exit(1)
+
+    except AnnotationError as e:
+        logger.error("\n✗ ANNOTATION/VALIDATION ERROR: %s", e)
+        sys.exit(2)
+
+    except KeyboardInterrupt:
+        logger.warning("\n! Pipeline interrupted by user")
+        sys.exit(3)
+
+    except Exception as e:
+        logger.exception("\n✗ UNEXPECTED ERROR during pipeline execution")
+        logger.error("Error details: %s", str(e))
+        sys.exit(3)
 
 
 if __name__ == "__main__":
